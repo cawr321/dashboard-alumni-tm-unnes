@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Data Alumni Teknik Mesin UNNES</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f8fafc; }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.9rem;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .card:hover {
+      box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.06);
+      border-color: #cbd5e1;
+    }
+    .tab-btn { transition: all 0.15s ease; }
+    .tab-btn.active { background-color: #0f172a; color: #ffffff; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+    .tab-btn:not(.active) { color: #475569; }
+    .tab-btn:not(.active):hover { background-color: #f1f5f9; color: #0f172a; }
+    .sub-pill { transition: all 0.15s ease; }
+    .sub-pill.active { background-color: #0d9488; color: #ffffff; box-shadow: 0 1px 2px rgba(13,148,136,0.25); }
+    .sub-pill:not(.active) { background-color: #f1f5f9; color: #475569; }
+    .sub-pill:not(.active):hover { background-color: #e2e8f0; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+  <!-- Header & Sticky Filter Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3">
+      <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+              <span id="statusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span id="lastUpdated">Memuat...</span>
+            </span>
+          </div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight mt-0.5">Dashboard Data Alumni Teknik Mesin UNNES</h1>
+        </div>
+
+        <!-- Global Filters + View Switcher -->
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filterAngkatan" class="rounded-lg border-slate-300 border px-2.5 py-1.5 text-xs font-medium bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+            <option value="Semua">Semua Angkatan</option>
+          </select>
+          <select id="filterProvinsi" class="rounded-lg border-slate-300 border px-2.5 py-1.5 text-xs font-medium bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+            <option value="Semua">Semua Provinsi</option>
+          </select>
+          <select id="filterKota" class="rounded-lg border-slate-300 border px-2.5 py-1.5 text-xs font-medium bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+            <option value="Semua">Semua Kab/Kota</option>
+          </select>
+          <select id="filterPekerjaan" class="rounded-lg border-slate-300 border px-2.5 py-1.5 text-xs font-medium bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+            <option value="Semua">Semua Status</option>
+          </select>
+          <button onclick="resetFilters()" class="px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition">
+            Reset
+          </button>
+
+          <div class="h-5 w-px bg-slate-200 mx-0.5 hidden sm:block"></div>
+
+          <div class="inline-flex bg-slate-100 p-1 rounded-lg border border-slate-200/80">
+            <button id="tabRingkasan" onclick="switchTab('ringkasan')" class="tab-btn active px-3 py-1 rounded-md text-xs font-semibold">
+              Ringkasan & Grafik
+            </button>
+            <button id="tabDirektori" onclick="switchTab('direktori')" class="tab-btn px-3 py-1 rounded-md text-xs font-semibold">
+              Direktori Alumni (<span id="badgeCountAlumni">0</span>)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-4 space-y-4">
+
+    <!-- 5 Kartu KPI Minimalist & Berwarna Cerah -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <div class="card px-4 py-3 border-l-4 border-l-blue-600">
+        <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Total Alumni</div>
+        <div class="flex items-baseline justify-between mt-1">
+          <span id="kpiTotal" class="text-2xl font-bold text-slate-900">-</span>
+          <span class="text-[11px] text-slate-400">Terdata</span>
+        </div>
+      </div>
+      <div class="card px-4 py-3 border-l-4 border-l-emerald-500">
+        <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Siap Hadir Reuni</div>
+        <div class="flex items-baseline justify-between mt-1">
+          <span id="kpiHadir" class="text-2xl font-bold text-slate-900">-</span>
+          <span id="kpiPersen" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">-</span>
+        </div>
+      </div>
+      <div class="card px-4 py-3 border-l-4 border-l-indigo-500">
+        <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Minat Kerja Sama</div>
+        <div class="flex items-baseline justify-between mt-1">
+          <span id="kpiKerjasama" class="text-2xl font-bold text-slate-900">-</span>
+          <span id="kpiKerjasamaPersen" class="text-xs font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">-</span>
+        </div>
+      </div>
+      <div class="card px-4 py-3 border-l-4 border-l-amber-500">
+        <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Potensi Sponsor</div>
+        <div class="flex items-baseline justify-between mt-1">
+          <span id="kpiSponsor" class="text-2xl font-bold text-slate-900">-</span>
+          <span id="kpiSponsorPersen" class="text-xs font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">-</span>
+        </div>
+      </div>
+      <div class="card px-4 py-3 border-l-4 border-l-cyan-600 col-span-2 sm:col-span-1">
+        <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Sebaran Wilayah</div>
+        <div class="flex items-baseline justify-between mt-1">
+          <span id="kpiWilayahText" class="text-lg font-bold text-slate-900">-</span>
+          <span class="text-[11px] text-slate-400">Domisili</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 1: RINGKASAN & GRAFIK -->
+    <div id="viewRingkasan" class="space-y-4">
+
+      <!-- BARIS 1: Sebaran Angkatan, Profile Alumni, Lokasi Reuni Ideal -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="card p-4 lg:col-span-5">
+          <div class="mb-2">
+            <h2 class="text-sm font-bold text-slate-800">Sebaran Angkatan</h2>
+            <p class="text-[11px] text-slate-500">Jumlah & persentase Alumni Angkatan</p>
+          </div>
+          <div class="h-60">
+            <canvas id="chartAngkatan"></canvas>
+          </div>
+        </div>
+
+        <div class="card p-4 lg:col-span-4">
+          <div class="mb-2">
+            <h2 class="text-sm font-bold text-slate-800">Profile Alumni</h2>
+            <p class="text-[11px] text-slate-500">Proporsi status karier alumni saat ini</p>
+          </div>
+          <div class="h-60">
+            <canvas id="chartProfileAlumni"></canvas>
+          </div>
+        </div>
+
+        <div class="card p-4 lg:col-span-3">
+          <div class="mb-2">
+            <h2 class="text-sm font-bold text-slate-800">Lokasi Reuni Ideal</h2>
+            <p class="text-[11px] text-slate-500">Preferensi kota pelaksanaan</p>
+          </div>
+          <div class="h-60">
+            <canvas id="chartLokasi"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- BARIS 2: Domisili Provinsi & Kab/Kota, Bidang Pekerjaan, Voting Tahun Ideal Reuni -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="card p-4 lg:col-span-4">
+          <div class="flex items-start justify-between gap-2 mb-2">
+            <div>
+              <h2 id="titleWilayah" class="text-sm font-bold text-slate-800">Domisili Provinsi</h2>
+              <p id="subWilayah" class="text-[11px] text-slate-500">Jumlah & persentase sebaran provinsi</p>
+            </div>
+            <div class="inline-flex gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200/70">
+              <button id="btnModeProv" onclick="setWilayahMode('provinsi')" class="sub-pill active px-2 py-0.5 rounded-md text-[11px] font-semibold">Provinsi</button>
+              <button id="btnModeKota" onclick="setWilayahMode('kota')" class="sub-pill px-2 py-0.5 rounded-md text-[11px] font-semibold">Kab/Kota</button>
+            </div>
+          </div>
+          <div class="h-64">
+            <canvas id="chartWilayah"></canvas>
+          </div>
+        </div>
+
+        <div class="card p-4 lg:col-span-5">
+          <div class="mb-2">
+            <h2 class="text-sm font-bold text-slate-800">Bidang Pekerjaan / Industri</h2>
+            <p class="text-[11px] text-slate-500">Top sektor industri alumni</p>
+          </div>
+          <div class="h-64">
+            <canvas id="chartBidang"></canvas>
+          </div>
+        </div>
+
+        <div class="card p-4 lg:col-span-3">
+          <div class="mb-2">
+            <h2 class="text-sm font-bold text-slate-800">Voting Tahun Ideal Reuni</h2>
+            <p class="text-[11px] text-slate-500">Tahun pelaksanaan ideal reuni akbar</p>
+          </div>
+          <div class="h-64">
+            <canvas id="chartTahunReuni"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- BARIS 3: Cek Kerjasama Bisnis & Konsep Acara -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="card p-4 lg:col-span-7">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-800">Cek Kerjasama Bisnis</h2>
+              <p class="text-[11px] text-slate-500">Seluruh usulan kegiatan & kolaborasi peningkat ikatan alumni</p>
+            </div>
+            <span class="text-[10px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md self-start sm:self-auto">
+              Arahkan kursor untuk teks lengkap
+            </span>
+          </div>
+          <div id="wrapKerjasamaBisnis" class="h-72">
+            <canvas id="chartKerjasamaBisnis"></canvas>
+          </div>
+        </div>
+
+        <div class="card p-4 lg:col-span-5">
+          <div class="mb-2">
+            <h2 class="text-sm font-bold text-slate-800">Konsep Acara</h2>
+            <p class="text-[11px] text-slate-500">Preferensi format & suasana acara reuni akbar</p>
+          </div>
+          <div class="h-72">
+            <canvas id="chartKonsepAcara"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- BARIS 4: Minat Olahraga Bersama -->
+      <section class="grid grid-cols-1 gap-4">
+        <div class="card p-4">
+          <div class="mb-2">
+            <h2 class="text-sm font-bold text-slate-800">Minat Olahraga Bersama</h2>
+            <p class="text-[11px] text-slate-500">Pilihan cabang olahraga silaturahmi alumni</p>
+          </div>
+          <div class="h-56">
+            <canvas id="chartOlahraga"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Preview Singkat Profil Alumni -->
+      <section class="card p-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800">Profil Karier Alumni (<span id="previewCount">0</span>)</h2>
+            <p class="text-[11px] text-slate-500">Menampilkan nama, angkatan, domisili kota/provinsi, jabatan, dan instansi</p>
+          </div>
+          <button onclick="switchTab('direktori')" class="text-xs font-semibold text-blue-600 hover:text-blue-800 self-start sm:self-auto">
+            Buka Direktori Lengkap & Pencarian &rarr;
+          </button>
+        </div>
+        <div id="previewAlumniGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </section>
+    </div>
+
+    <!-- VIEW 2: DIREKTORI LENGKAP ALUMNI -->
+    <div id="viewDirektori" class="hidden space-y-4">
+      <section class="card p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">Direktori Karier & Instansi Alumni</h2>
+            <p class="text-xs text-slate-500">Data pekerjaan & domisili publik (nomor WhatsApp & email tetap privat)</p>
+          </div>
+          <div class="relative w-full sm:w-80">
+            <input
+              type="text"
+              id="searchAlumni"
+              placeholder="Cari nama, kota, angkatan, perusahaan, jabatan..."
+              class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-none"
+            />
+          </div>
+        </div>
+
+        <div id="fullAlumniGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[68vh] overflow-y-auto pr-1"></div>
+      </section>
+    </div>
+
+  </main>
+
+  <script>
+    if (typeof ChartDataLabels !== 'undefined') {
+      Chart.register(ChartDataLabels);
+    }
+
+    // PENTING: Gunakan URL Web App (/exec) dari menu Deploy > Manage deployments, BUKAN /macros/library/d/...
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw9-k7ivEehdbTfhcbgDtCbV_jcg8ZpOBJ5jf3dvBBJB6fN75s-GsdhEcN37Z1SAprR/exec";
+
+    let allRecords = [];
+    let currentFiltered = [];
+    let charts = {};
+    let wilayahMode = 'provinsi';
+
+    const vibrantPalette = [
+      '#2563eb', '#10b981', '#f59e0b', '#6366f1', '#ec4899',
+      '#06b6d4', '#8b5cf6', '#f97316', '#14b8a6', '#84cc16'
+    ];
+
+    function switchTab(tab) {
+      const isRingkasan = tab === 'ringkasan';
+      document.getElementById('viewRingkasan').classList.toggle('hidden', !isRingkasan);
+      document.getElementById('viewDirektori').classList.toggle('hidden', isRingkasan);
+      document.getElementById('tabRingkasan').classList.toggle('active', isRingkasan);
+      document.getElementById('tabDirektori').classList.toggle('active', !isRingkasan);
+    }
+
+    function setWilayahMode(mode) {
+      wilayahMode = mode;
+      document.getElementById('btnModeProv').classList.toggle('active', mode === 'provinsi');
+      document.getElementById('btnModeKota').classList.toggle('active', mode === 'kota');
+      document.getElementById('titleWilayah').textContent = mode === 'provinsi' ? 'Domisili Provinsi' : 'Domisili Kab / Kota';
+      document.getElementById('subWilayah').textContent = mode === 'provinsi'
+        ? 'Jumlah & persentase sebaran provinsi'
+        : 'Top 10 kabupaten/kota domisili alumni';
+      renderWilayahChart();
+    }
+
+    async function fetchData() {
+      try {
+        if (APPS_SCRIPT_URL.includes('/macros/library/')) {
+          throw new Error("URL menggunakan /macros/library/ (URL Library tidak dapat diakses browser karena CORS). Gunakan URL Web App yang berakhiran /exec.");
+        }
+
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'GET',
+          redirect: 'follow'
+        });
+
+        if (!res.ok) {
+          throw new Error(`HTTP Error: ${res.status}`);
+        }
+
+        const data = await res.json();
+        allRecords = (data.records || []).map(r => ({
+          ...r,
+          kota: r.kota || "Tidak Diisi",
+          konsepAcara: r.konsepAcara || "Tidak Diisi",
+          kegiatanIkatan: r.kegiatanIkatan || "Tidak Diisi"
+        }));
+
+        const waktu = data.updatedAt
+          ? new Date(data.updatedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+          : new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        document.getElementById('lastUpdated').textContent = `Live • ${waktu} WIB`;
+        document.getElementById('statusDot').className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse';
+
+        populateFilters(allRecords);
+        renderDashboard();
+      } catch (err) {
+        console.error("Gagal memuat data:", err);
+        document.getElementById('lastUpdated').textContent = "Offline / Cek URL Web App (/exec)";
+        document.getElementById('statusDot').className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
+      }
+    }
+
+    function populateFilters(records) {
+      const fillSelect = (id, key, defaultLabel) => {
+        const select = document.getElementById(id);
+        const currentVal = select.value;
+        const uniqueVals = [...new Set(records.map(r => r[key]).filter(v => v && v !== "Tidak Diisi" && v !== "-"))].sort();
+        select.innerHTML = `<option value="Semua">${defaultLabel}</option>` +
+          uniqueVals.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+        if (uniqueVals.includes(currentVal)) select.value = currentVal;
+      };
+
+      fillSelect('filterAngkatan', 'angkatan', 'Semua Angkatan');
+      fillSelect('filterProvinsi', 'provinsi', 'Semua Provinsi');
+      fillSelect('filterKota', 'kota', 'Semua Kab/Kota');
+      fillSelect('filterPekerjaan', 'pekerjaan', 'Semua Status');
+    }
+
+    function resetFilters() {
+      document.getElementById('filterAngkatan').value = 'Semua';
+      document.getElementById('filterProvinsi').value = 'Semua';
+      document.getElementById('filterKota').value = 'Semua';
+      document.getElementById('filterPekerjaan').value = 'Semua';
+      document.getElementById('searchAlumni').value = '';
+      renderDashboard();
+    }
+
+    function countBy(arr, key) {
+      const map = {};
+      arr.forEach(item => {
+        const val = (item[key] || "").toString().trim();
+        if (!val || val === "Tidak Diisi" || val === "-") return;
+        map[val] = (map[val] || 0) + 1;
+      });
+      return map;
+    }
+
+    function renderDashboard() {
+      const fAngkatan = document.getElementById('filterAngkatan').value;
+      const fProvinsi = document.getElementById('filterProvinsi').value;
+      const fKota = document.getElementById('filterKota').value;
+      const fPekerjaan = document.getElementById('filterPekerjaan').value;
+
+      currentFiltered = allRecords.filter(r =>
+        (fAngkatan === 'Semua' || r.angkatan === fAngkatan) &&
+        (fProvinsi === 'Semua' || r.provinsi === fProvinsi) &&
+        (fKota === 'Semua' || r.kota === fKota) &&
+        (fPekerjaan === 'Semua' || r.pekerjaan === fPekerjaan)
+      );
+
+      // Update 5 Kartu KPI
+      const total = currentFiltered.length;
+      const hadir = currentFiltered.filter(r => (r.hadirReuni || '').toLowerCase() === 'ya').length;
+      const kerjasama = currentFiltered.filter(r => (r.kerjaSama || '').toLowerCase() === 'ya').length;
+      const sponsor = currentFiltered.filter(r => (r.sponsor || '').toLowerCase() === 'ya').length;
+      const uniqueProv = new Set(currentFiltered.map(r => r.provinsi).filter(v => v && v !== 'Tidak Diisi')).size;
+      const uniqueKota = new Set(currentFiltered.map(r => r.kota).filter(v => v && v !== 'Tidak Diisi' && v !== '-')).size;
+
+      const fmtPct = (n) => total > 0 ? ((n / total) * 100).toFixed(1).replace('.', ',') + '%' : '0%';
+
+      document.getElementById('kpiTotal').textContent = total;
+      document.getElementById('kpiHadir').textContent = hadir;
+      document.getElementById('kpiPersen').textContent = fmtPct(hadir);
+      document.getElementById('kpiKerjasama').textContent = kerjasama;
+      document.getElementById('kpiKerjasamaPersen').textContent = fmtPct(kerjasama);
+      document.getElementById('kpiSponsor').textContent = sponsor;
+      document.getElementById('kpiSponsorPersen').textContent = fmtPct(sponsor);
+      document.getElementById('kpiWilayahText').textContent = `${uniqueProv} Prov • ${uniqueKota} Kota`;
+      document.getElementById('badgeCountAlumni').textContent = total;
+      document.getElementById('previewCount').textContent = total;
+
+      // 1. Sebaran Angkatan
+      const angkatanMap = countBy(currentFiltered, 'angkatan');
+      const angkatanLabels = Object.keys(angkatanMap).sort();
+      const angkatanVals = angkatanLabels.map(k => angkatanMap[k]);
+      const maxAngk = Math.max(...angkatanVals, 0);
+      const angkatanColors = angkatanVals.map(v => v === maxAngk && v > 0 ? '#1d4ed8' : '#3b82f6');
+      updateBarChart('chartAngkatan', angkatanLabels, angkatanVals, angkatanColors, false, total);
+
+      // 2. Profile Alumni
+      const kerjaMap = countBy(currentFiltered, 'pekerjaan');
+      const kerjaSorted = Object.entries(kerjaMap).sort((a, b) => b[1] - a[1]);
+      updateBarChart(
+        'chartProfileAlumni',
+        kerjaSorted.map(x => x[0].includes('Belum Bekerja') ? 'Mencari Kerja' : x[0]),
+        kerjaSorted.map(x => x[1]),
+        ['#2563eb', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'],
+        true,
+        total
+      );
+
+      // 3. Lokasi Reuni Ideal
+      const lokMap = countBy(currentFiltered, 'lokasiReuni');
+      const lokSorted = Object.entries(lokMap).sort((a, b) => b[1] - a[1]);
+      updateBarChart(
+        'chartLokasi',
+        lokSorted.map(x => x[0]),
+        lokSorted.map(x => x[1]),
+        ['#f59e0b', '#fb923c', '#38bdf8', '#a855f7'],
+        false,
+        total
+      );
+
+      // 4. Domisili Provinsi & Kab/Kota
+      renderWilayahChart();
+
+      // 5. Bidang Pekerjaan / Industri
+      const bidangMap = countBy(currentFiltered, 'bidang');
+      const bidangSorted = Object.entries(bidangMap).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      updateBarChart('chartBidang', bidangSorted.map(x => x[0]), bidangSorted.map(x => x[1]), '#0284c7', true, total);
+
+      // 6. Voting Tahun Ideal Reuni
+      const tahunMap = countBy(currentFiltered, 'tahunReuni');
+      const tahunLabels = Object.keys(tahunMap).sort();
+      updateBarChart(
+        'chartTahunReuni',
+        tahunLabels,
+        tahunLabels.map(k => tahunMap[k]),
+        ['#06b6d4', '#10b981', '#6366f1', '#f59e0b'],
+        false,
+        total
+      );
+
+      // 7. Cek Kerjasama Bisnis
+      const afMap = countBy(currentFiltered, 'kegiatanIkatan');
+      const afSorted = Object.entries(afMap).sort((a, b) => b[1] - a[1]);
+      const wrapAF = document.getElementById('wrapKerjasamaBisnis');
+      if (afSorted.length > 8) {
+        wrapAF.style.height = Math.min(afSorted.length * 32 + 40, 460) + 'px';
+      } else {
+        wrapAF.style.height = '18rem';
+      }
+      updateBarChart(
+        'chartKerjasamaBisnis',
+        afSorted.map(x => x[0]),
+        afSorted.map(x => x[1]),
+        afSorted.map((_, idx) => vibrantPalette[idx % vibrantPalette.length]),
+        true,
+        total,
+        afSorted.map(x => x[0])
+      );
+
+      // 8. Konsep Acara
+      const konsepMap = countBy(currentFiltered, 'konsepAcara');
+      const konsepSorted = Object.entries(konsepMap).sort((a, b) => b[1] - a[1]);
+      updateBarChart(
+        'chartKonsepAcara',
+        konsepSorted.map(x => x[0]),
+        konsepSorted.map(x => x[1]),
+        ['#ec4899', '#8b5cf6', '#14b8a6', '#f59e0b', '#3b82f6'],
+        true,
+        total
+      );
+
+      // 9. Minat Olahraga Bersama
+      const orMap = countBy(currentFiltered, 'olahraga');
+      const orSorted = Object.entries(orMap).sort((a, b) => b[1] - a[1]);
+      updateBarChart(
+        'chartOlahraga',
+        orSorted.map(x => x[0]),
+        orSorted.map(x => x[1]),
+        '#4f46e5',
+        true,
+        total,
+        orSorted.map(x => x[0])
+      );
+
+      // 10. Kartu Profil Alumni
+      renderAlumniCards();
+    }
+
+    function renderWilayahChart() {
+      const total = currentFiltered.length;
+      if (wilayahMode === 'provinsi') {
+        const provMap = countBy(currentFiltered, 'provinsi');
+        const provSorted = Object.entries(provMap).sort((a, b) => b[1] - a[1]);
+        updateBarChart('chartWilayah', provSorted.map(x => x[0]), provSorted.map(x => x[1]), '#0d9488', true, total);
+      } else {
+        const kotaMap = countBy(currentFiltered, 'kota');
+        const kotaSorted = Object.entries(kotaMap).sort((a, b) => b[1] - a[1]).slice(0, 10);
+        updateBarChart('chartWilayah', kotaSorted.map(x => x[0]), kotaSorted.map(x => x[1]), '#0891b2', true, total);
+      }
+    }
+
+    function updateBarChart(canvasId, labels, data, color, horizontal, totalResponden, fullLabels = null) {
+      if (charts[canvasId]) charts[canvasId].destroy();
+      const canvasEl = document.getElementById(canvasId);
+      if (!canvasEl) return;
+      const ctx = canvasEl.getContext('2d');
+      const maxVal = data.length > 0 ? Math.max(...data) : 10;
+
+      const displayLabels = labels.map(lbl => {
+        if (horizontal && lbl.length > 30) return lbl.substring(0, 28) + '...';
+        return lbl;
+      });
+
+      charts[canvasId] = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: displayLabels,
+          datasets: [{
+            label: 'Jumlah Alumni',
+            data: data,
+            backgroundColor: color,
+            hoverBackgroundColor: '#0f172a',
+            borderRadius: 6,
+            barPercentage: 0.72,
+            categoryPercentage: 0.82
+          }]
+        },
+        options: {
+          indexAxis: horizontal ? 'y' : 'x',
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: {
+            duration: 650,
+            easing: 'easeOutQuart'
+          },
+          layout: {
+            padding: horizontal
+              ? { right: 54, left: 4, top: 4, bottom: 4 }
+              : { top: 34, left: 4, right: 4, bottom: 2 }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0f172a',
+              titleFont: { family: "'Plus Jakarta Sans', sans-serif", size: 12, weight: '700' },
+              bodyFont: { family: "'Plus Jakarta Sans', sans-serif", size: 12 },
+              padding: 10,
+              cornerRadius: 8,
+              callbacks: {
+                title: (items) => {
+                  const idx = items[0].dataIndex;
+                  return fullLabels ? fullLabels[idx] : labels[idx];
+                },
+                label: (ctx) => {
+                  const val = ctx.raw;
+                  const pct = totalResponden > 0 ? ((val / totalResponden) * 100).toFixed(1).replace('.', ',') : 0;
+                  return ` ${val} alumni (${pct}%)`;
+                }
+              }
+            },
+            datalabels: {
+              anchor: 'end',
+              align: horizontal ? 'right' : 'top',
+              offset: 3,
+              textAlign: horizontal ? 'left' : 'center',
+              color: '#1e293b',
+              font: {
+                family: "'Plus Jakarta Sans', sans-serif",
+                weight: '600',
+                size: 10
+              },
+              formatter: (val) => {
+                const pct = totalResponden > 0 ? Math.round((val / totalResponden) * 100) : 0;
+                return `${val}\n(${pct}%)`;
+              }
+            }
+          },
+          scales: horizontal ? {
+            x: {
+              beginAtZero: true,
+              suggestedMax: maxVal * 1.28,
+              grid: { color: '#f1f5f9' },
+              ticks: { precision: 0, font: { size: 10 }, color: '#64748b' }
+            },
+            y: {
+              grid: { display: false },
+              ticks: { font: { size: 11, weight: '500' }, color: '#1e293b' }
+            }
+          } : {
+            y: {
+              beginAtZero: true,
+              suggestedMax: maxVal * 1.32,
+              grid: { color: '#f1f5f9' },
+              ticks: { precision: 0, font: { size: 10 }, color: '#64748b' }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { font: { size: 10.5, weight: '600' }, color: '#1e293b' }
+            }
+          }
+        }
+      });
+    }
+
+    function createAlumniCardHTML(r) {
+      const nama = escapeHtml(r.nama || 'Alumni TM UNNES');
+      const angkatan = r.angkatan && r.angkatan !== 'Tidak Diisi' ? `'${String(r.angkatan).slice(-2)}` : '';
+      const status = r.pekerjaan || 'Lainnya';
+      const isWorking = status.toLowerCase().includes('bekerja') && !status.toLowerCase().includes('belum');
+      const isEntrepreneur = status.toLowerCase().includes('wirausaha');
+
+      let badgeClass = 'bg-slate-100 text-slate-600';
+      let badgeText = status;
+      if (isWorking) {
+        badgeClass = 'bg-blue-50 text-blue-700 border border-blue-200/70';
+        badgeText = 'Bekerja';
+      } else if (isEntrepreneur) {
+        badgeClass = 'bg-emerald-50 text-emerald-700 border border-emerald-200/70';
+        badgeText = 'Wirausaha';
+      } else if (status.toLowerCase().includes('belum')) {
+        badgeClass = 'bg-amber-50 text-amber-700 border border-amber-200/70';
+        badgeText = 'Mencari Kerja';
+      } else if (status.toLowerCase().includes('studi')) {
+        badgeClass = 'bg-purple-50 text-purple-700 border border-purple-200/70';
+        badgeText = 'Studi Lanjut';
+      }
+
+      const posisi = r.posisi && r.posisi !== '-' ? escapeHtml(r.posisi) : '';
+      const perusahaan = r.perusahaan && r.perusahaan !== '-' ? escapeHtml(r.perusahaan) : '';
+      const bidang = r.bidang && r.bidang !== 'Tidak Diisi' ? escapeHtml(r.bidang) : '';
+      const kota = r.kota && r.kota !== 'Tidak Diisi' && r.kota !== '-' ? escapeHtml(r.kota) : '';
+      const prov = r.provinsi && r.provinsi !== 'Tidak Diisi' ? escapeHtml(r.provinsi) : '';
+      const domisili = [kota, prov].filter(Boolean).join(', ') || '-';
+
+      let infoKarier = '';
+      if (posisi && perusahaan) {
+        infoKarier = `<span class="font-medium text-slate-700">${posisi}</span> &bull; ${perusahaan}`;
+      } else if (perusahaan) {
+        infoKarier = `<span class="font-medium text-slate-700">${perusahaan}</span>`;
+      } else if (posisi) {
+        infoKarier = `<span class="font-medium text-slate-700">${posisi}</span>`;
+      } else if (bidang) {
+        infoKarier = `Minat Bidang: ${bidang}`;
+      } else {
+        infoKarier = `<span class="text-slate-400 italic">Detail instansi belum diisi</span>`;
+      }
+
+      return `
+        <div class="border border-slate-200/90 rounded-xl p-3.5 bg-white hover:border-blue-300 transition flex flex-col justify-between gap-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <h3 class="text-sm font-bold text-slate-900 truncate">${nama}</h3>
+                ${angkatan ? `<span class="px-1.5 py-0.2 text-[10px] font-bold bg-slate-100 text-slate-600 rounded">${angkatan}</span>` : ''}
+              </div>
+              <p class="text-[11px] text-slate-400 mt-0.5 truncate">${domisili}</p>
+            </div>
+            <span class="shrink-0 px-2 py-0.5 rounded-md text-[10px] font-semibold ${badgeClass}">
+              ${escapeHtml(badgeText)}
+            </span>
+          </div>
+          <div class="text-xs text-slate-600 pt-1.5 border-t border-slate-100 truncate" title="${(posisi + ' - ' + perusahaan).replace(/"/g, '')}">
+            ${infoKarier}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAlumniCards() {
+      const keyword = (document.getElementById('searchAlumni').value || '').toLowerCase().trim();
+
+      const previewContainer = document.getElementById('previewAlumniGrid');
+      const previewList = currentFiltered.slice(0, 6);
+      previewContainer.innerHTML = previewList.length > 0
+        ? previewList.map(createAlumniCardHTML).join('')
+        : `<div class="col-span-full py-6 text-center text-xs text-slate-400">Tidak ada data alumni sesuai filter.</div>`;
+
+      const fullContainer = document.getElementById('fullAlumniGrid');
+      const searched = keyword
+        ? currentFiltered.filter(r =>
+            (r.nama || '').toLowerCase().includes(keyword) ||
+            (r.angkatan || '').toLowerCase().includes(keyword) ||
+            (r.perusahaan || '').toLowerCase().includes(keyword) ||
+            (r.posisi || '').toLowerCase().includes(keyword) ||
+            (r.bidang || '').toLowerCase().includes(keyword) ||
+            (r.kota || '').toLowerCase().includes(keyword) ||
+            (r.provinsi || '').toLowerCase().includes(keyword)
+          )
+        : currentFiltered;
+
+      fullContainer.innerHTML = searched.length > 0
+        ? searched.map(createAlumniCardHTML).join('')
+        : `<div class="col-span-full py-8 text-center text-xs text-slate-400">Tidak ada alumni yang cocok dengan kata kunci pencarian.</div>`;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    ['filterAngkatan', 'filterProvinsi', 'filterKota', 'filterPekerjaan'].forEach(id => {
+      document.getElementById(id).addEventListener('change', renderDashboard);
+    });
+    document.getElementById('searchAlumni').addEventListener('input', renderAlumniCards);
+
+    fetchData();
+    setInterval(fetchData, 30000);
+  </script>
+</body>
+</html>
